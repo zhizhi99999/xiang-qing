@@ -257,6 +257,7 @@
 
   @media (max-width:380px){
     .tiles{grid-template-columns:1fr}
+    .kpis.k4{grid-template-columns:repeat(2,1fr)}
     .h-streak{display:none}
   }
   .top-actions{display:flex;align-items:center;gap:8px}
@@ -277,6 +278,10 @@
   .kbar.over i{background:linear-gradient(90deg,#f59e0b,#ef4444)}
   .klegend{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px}
   .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .kpis.k4{grid-template-columns:repeat(4,1fr)}
+  .tiles.three{grid-template-columns:repeat(3,1fr)}
+  .tiles.three .tile{padding:11px 8px}
+  .tiles.three .tile .v{font-size:17px}
   .kpi{background:#f8fbfe;border:1px solid #e8eff8;border-radius:13px;padding:9px 6px;text-align:center}
   .kpi b{display:block;font-size:15px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
   .kpi span{font-size:10.5px;color:var(--muted)}
@@ -593,7 +598,8 @@
           minutes: num(w.minutes) || 0,
           items,
           sets,
-          volume
+          volume,
+          kcal: clamp(num(w.kcal), 0, 5000)
         };
       });
     }
@@ -891,6 +897,35 @@
     return Math.max(floor, Math.round(tdee() + goalAdjust()));
   }
 
+  /* 训练消耗：按 MET 估算，kcal = MET × 3.5 × 体重 / 200 × 分钟 */
+  function workoutMet(name){
+    const n = String(name || '');
+    if (/瑜伽|拉伸|普拉提|热身/.test(n)) return 3;
+    if (/HIIT|tabata|冲刺|跳绳/.test(n)) return 9;
+    if (/有氧|跑|骑|游泳|椭圆|单车|爬楼|登山/.test(n)) return 8;
+    if (/力量|胸|背|腿|肩|手臂|全身|深蹲|硬拉|卧推|划船|推举|弯举/.test(n)) return 6;
+    return 6;
+  }
+
+  function calcBurn(met, minutes, weight){
+    const w = weight || 65;
+    return Math.round(met * 3.5 * w / 200 * (minutes || 0));
+  }
+
+  function burnOf(w){
+    if (!w) return 0;
+    if (w.kcal > 0) return w.kcal;
+    return calcBurn(workoutMet(w.name), w.minutes, latestWeight() || 65);
+  }
+
+  function burnOfDay(k){
+    return data.workouts.filter(w => w.date === k).reduce((s, w) => s + burnOf(w), 0);
+  }
+
+  function dayTarget(k){
+    return calorieTarget() + burnOfDay(k);
+  }
+
   function mealsOf(k){ return data.meals[k] || []; }
 
   function intakeOf(k){ return mealsOf(k).reduce((s, m) => s + (m.kcal || 0), 0); }
@@ -915,7 +950,7 @@
   }
 
   function dietSuggestions(){
-    const target = calorieTarget();
+    const target = dayTarget(todayKey());
     const intake = intakeOf(todayKey());
     const rem = target - intake;
     const goal = data.profile.goal;
@@ -1150,7 +1185,7 @@
       Math.min(water / 2000, 1) * 30 + (todays.length ? 25 : 0) + ((text || mood || photoCount) ? 30 : 0) + (intake ? 15 : 0)
     ));
     const streak = overallStreak();
-    const kcalTarget = calorieTarget();
+    const kcalTarget = dayTarget(k);
     const kcalIntake = intake;
     const kcalRem = kcalTarget - kcalIntake;
     const kcalPct = clamp(Math.round(kcalIntake / kcalTarget * 100), 0, 100);
@@ -1174,7 +1209,7 @@
 
     const workoutHTML = todays.length
       ? '<div class="wk-today">' + todays.map(w =>
-          '<div class="wk-line"><b>' + esc(w.name) + '</b><span>' + w.sets + ' 组 · ' + fmt(w.volume) + ' kg · ' + w.minutes + ' 分钟</span></div>'
+          '<div class="wk-line"><b>' + esc(w.name) + '</b><span>' + w.sets + ' 组 · ' + fmt(w.volume) + ' kg · ' + w.minutes + ' 分钟 · 约 ' + burnOf(w) + ' kcal</span></div>'
         ).join('') + '</div>'
       : '<div class="empty">还没有记录。练完点右上角，30 秒记一笔。</div>';
 
@@ -1214,6 +1249,7 @@
     const list = data.workouts.slice().sort((a, b) => a.date === b.date ? b.ts - a.ts : (a.date < b.date ? 1 : -1));
     const wk = weekWorkouts();
     const wkVol = wk.reduce((s, w) => s + (w.volume || 0), 0);
+    const wkBurn = wk.reduce((s, w) => s + burnOf(w), 0);
     const body = data.body.slice().sort((a, b) => a.date < b.date ? 1 : -1);
     const latest = body[0], prev = body[1];
 
@@ -1233,7 +1269,7 @@
       '<div class="wk-item">' +
         '<div class="wk-main">' +
           '<div class="wk-name">' + esc(w.name) + '<span class="wk-date">' + md(w.date) + '</span></div>' +
-          '<div class="wk-meta">' + w.sets + ' 组 · ' + fmt(w.volume) + ' kg · ' + w.minutes + ' 分钟</div>' +
+          '<div class="wk-meta">' + w.sets + ' 组 · ' + fmt(w.volume) + ' kg · ' + w.minutes + ' 分钟 · 约 ' + burnOf(w) + ' kcal</div>' +
         '</div>' +
         '<button class="icon-btn" data-act="del-workout" data-id="' + w.id + '" aria-label="删除">' + icon('trash') + '</button>' +
       '</div>'
@@ -1242,9 +1278,10 @@
     return '' +
     '<div class="card">' +
       '<div class="card-head"><h2>🏋️ 训练记录</h2><button class="link" data-act="open-workout">＋ 新训练</button></div>' +
-      '<div class="tiles" style="margin-bottom:10px">' +
+      '<div class="tiles three" style="margin-bottom:10px">' +
         '<div class="tile"><div class="k">本周训练</div><div class="v">' + wk.length + '<small>次</small></div></div>' +
         '<div class="tile"><div class="k">本周容量</div><div class="v">' + fmt(wkVol) + '<small>kg</small></div></div>' +
+        '<div class="tile"><div class="k">本周消耗</div><div class="v">' + fmt(wkBurn) + '<small>kcal</small></div></div>' +
       '</div>' +
       listHTML +
     '</div>' +
@@ -1340,8 +1377,9 @@
   views.diet = function(){
     const k = todayKey();
     const list = mealsOf(k);
-    const target = calorieTarget();
+    const target = dayTarget(k);
     const burn = tdee();
+    const trainBurn = burnOfDay(k);
     const intake = intakeOf(k);
     const rem = target - intake;
     const pct = clamp(Math.round(intake / target * 100), 0, 100);
@@ -1388,9 +1426,10 @@
         '<div class="kcal-goal">目标 ' + target + ' kcal<br>' + (rem >= 0 ? '还能吃 ' + rem : '超出 ' + Math.abs(rem)) + ' kcal</div>' +
       '</div>' +
       '<div class="kbar ' + (intake > target ? 'over' : '') + '"><i style="width:' + pct + '%"></i></div>' +
-      '<div class="kpis">' +
+      '<div class="kpis k4">' +
         '<div class="kpi"><b>' + intake + '</b><span>已摄入</span></div>' +
-        '<div class="kpi"><b>' + burn + '</b><span>每日消耗</span></div>' +
+        '<div class="kpi"><b>' + burn + '</b><span>日常消耗</span></div>' +
+        '<div class="kpi"><b>' + trainBurn + '</b><span>训练消耗</span></div>' +
         '<div class="kpi"><b>' + (rem >= 0 ? rem : '-' + Math.abs(rem)) + '</b><span>' + (rem >= 0 ? '还可吃' : '已超出') + '</span></div>' +
       '</div>' +
     '</div>' +
@@ -1403,16 +1442,13 @@
       '<p class="about" style="margin:0 0 8px;font-size:12.5px;line-height:1.7">' + esc(advice.head) + '</p>' +
       sugHTML +
       '<div class="empty" style="margin-top:10px;text-align:left">' + esc(advice.tip) + '</div>' +
-    '</div>' +
-    '<div class="card">' +
-      '<div class="card-head"><h2>📷 关于拍照</h2></div>' +
-      '<p class="about">现在的做法：拍一张照片留档，再从食物库里选同款、填份量，热量是准的。<br><br>纯离线网页没法真正「看图识别菜品」——那需要视觉 AI。想让它自动认菜的话，得接一个视觉模型接口（联网 + 密钥），需要的话我下一步给你加。</p>' +
     '</div>';
   };
 
   views.stats = function(){
     const wk = weekWorkouts();
     const wkVol = wk.reduce((s, w) => s + (w.volume || 0), 0);
+    const wkBurn = wk.reduce((s, w) => s + burnOf(w), 0);
     const avg = moodAvg();
     let moodCount = 0;
     for (let i = 0; i < 14; i++) {
@@ -1436,6 +1472,7 @@
         '<div class="tile"><div class="k">总容量</div><div class="v">' + fmt(wkVol) + '<small>kg</small></div></div>' +
         '<div class="tile"><div class="k">近 7 天复盘</div><div class="v">' + review7 + '<small>天</small></div></div>' +
         '<div class="tile"><div class="k">平均心情</div><div class="v">' + (avg || '—') + '<small>/5</small></div></div>' +
+        '<div class="tile" style="grid-column:1/-1"><div class="k">本周训练消耗</div><div class="v">' + fmt(wkBurn) + '<small>kcal</small></div></div>' +
       '</div>' +
     '</div>' +
     '<div class="card">' +
@@ -1451,7 +1488,7 @@
       (moodCount >= 2 ? '<canvas id="chartMood" class="chart"></canvas>' : '<div class="empty">记两天心情，就能看曲线。</div>') +
     '</div>' +
     '<div class="card">' +
-      '<div class="card-head"><h2>热量收支</h2><span class="sub">最近 7 天 · 目标 ' + calorieTarget() + '</span></div>' +
+      '<div class="card-head"><h2>热量收支</h2><span class="sub">最近 7 天 · 目标随训练变化</span></div>' +
       (mealDays >= 2 ? '<canvas id="chartKcal" class="chart"></canvas>' : '<div class="empty">记录两天饮食，这里会出现摄入柱状图。</div>') +
     '</div>';
   };
@@ -1486,9 +1523,9 @@
       '<div class="kpis">' +
         '<div class="kpi"><b>' + b + '</b><span>基础代谢</span></div>' +
         '<div class="kpi"><b>' + t + '</b><span>每日消耗</span></div>' +
-        '<div class="kpi"><b>' + tg + '</b><span>建议摄入</span></div>' +
+        '<div class="kpi"><b>' + tg + '</b><span>基础目标</span></div>' +
       '</div>' +
-      '<div class="empty" style="margin-top:10px;text-align:left">体重取「训练 → 身体数据」里最近一次；没有记录时按 65 kg 估算。热量为估算值，不构成医疗建议。</div>' +
+      '<div class="empty" style="margin-top:10px;text-align:left">体重取「训练 → 身体数据」里最近一次；没有记录时按 65 kg 估算。每次训练会按 MET 估算消耗，并加回当天可吃额度。热量为估算值，不构成医疗建议。</div>' +
     '</div>' +
     '<div class="card">' +
       '<div class="card-head"><h2>数据</h2><span class="sub">只在这台设备上</span></div>' +
@@ -1722,11 +1759,10 @@
     for (let i = 6; i >= 0; i--) {
       const d = addDays(new Date(), -i);
       const k = DKEY(d);
-      days.push({ k: k, v: intakeOf(k) });
+      days.push({ k: k, v: intakeOf(k), t: dayTarget(k) });
     }
-    const target = calorieTarget();
-    let max = Math.max(target, 1);
-    days.forEach(d => { if (d.v > max) max = d.v; });
+    let max = 1;
+    days.forEach(d => { max = Math.max(max, d.v, d.t); });
     const padL = 34, padR = 10, padT = 18, padB = 22;
     const bw = (w - padL - padR) / 7;
     const barW = Math.min(26, bw * 0.5);
@@ -1738,7 +1774,7 @@
       const x = padL + bw * (i + 0.5);
       const bh = (d.v / max) * (h - padT - padB);
       roundRect(ctx, x - barW / 2, h - padB - bh, barW, bh, 6);
-      ctx.fillStyle = d.v > target ? 'rgba(239,68,68,.72)' : 'rgba(59,130,246,.8)';
+      ctx.fillStyle = d.v > d.t ? 'rgba(239,68,68,.72)' : 'rgba(59,130,246,.8)';
       ctx.fill();
       ctx.fillStyle = '#9aa8bf';
       const dd = parseKey(d.k);
@@ -1749,18 +1785,20 @@
       }
     });
 
-    const y = Y(target);
     ctx.setLineDash([4, 4]);
     ctx.strokeStyle = '#10b981';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.moveTo(padL, y);
-    ctx.lineTo(w - padR, y);
+    days.forEach((d, i) => {
+      const x = padL + bw * (i + 0.5);
+      const y = Y(d.t);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#10b981';
-    ctx.fillText('目标', 2, y + 3);
+    ctx.fillText('目标', 2, Y(days[days.length - 1].t) + 3);
   }
 
 
@@ -1810,10 +1848,11 @@
     if (!d) return;
     const oldPanel = $('.sheet-panel');
     const st = oldPanel ? oldPanel.scrollTop : 0;
+    const weight = latestWeight() || 65;
+    const previewKcal = calcBurn(workoutMet(d.name), num(d.minutes), weight);
 
     const items = d.items.map((it, i) =>
-      '<div class="ex-card">' +
-        '<div class="ex-head">' +
+      '<div class="ex-card">' +        '<div class="ex-head">' +
           '<input class="input" data-exname="' + i + '" list="exNames" placeholder="动作名，例如 深蹲" value="' + esc(it.name) + '">' +
           '<button class="icon-btn" data-act="del-ex" data-i="' + i + '" aria-label="删除动作">' + icon('x') + '</button>' +
         '</div>' +
@@ -1849,6 +1888,7 @@
           '<label class="field"><span>日期</span><input class="input" id="wkDate" type="date" value="' + d.date + '"></label>' +
           '<label class="field"><span>时长（分钟）</span><input class="input" id="wkMin" type="number" inputmode="numeric" value="' + esc(d.minutes) + '"></label>' +
         '</div>' +
+        '<div class="empty" id="wkKcal" style="text-align:left;margin:-2px 0 12px">预计消耗约 ' + previewKcal + ' kcal（按 ' + weight + ' kg 估算）</div>' +
         '<div class="section-label">动作（有氧只填名称和时长也行）</div>' +
         items +
         '<button class="btn dashed" data-act="add-ex">＋ 添加动作</button>' +
@@ -1860,6 +1900,14 @@
 
     const np = $('.sheet-panel');
     if (np) np.scrollTop = st;
+  }
+
+  function updateWorkoutKcal(){
+    const el = document.getElementById('wkKcal');
+    if (!el || !ui.draft) return;
+    const w = latestWeight() || 65;
+    const kcal = calcBurn(workoutMet(ui.draft.name), num(ui.draft.minutes), w);
+    el.textContent = '预计消耗约 ' + kcal + ' kcal（按 ' + w + ' kg 估算）';
   }
 
   function saveWorkout(){
@@ -1875,23 +1923,27 @@
     const sets = items.reduce((n, it) => n + it.sets.length, 0);
     const volume = items.reduce((sum, it) => sum + it.sets.reduce((s, x) => s + x.w * x.r, 0), 0);
     const date = /^\d{4}-\d{2}-\d{2}$/.test(d.date) ? d.date : todayKey();
+    const name = String(d.name || '').trim() || '训练';
+    const minutes = Math.round(num(d.minutes));
+    const kcal = calcBurn(workoutMet(name), minutes, latestWeight() || 65);
 
     data.workouts.push({
       id: uid(),
       date,
       ts: Date.now(),
-      name: String(d.name || '').trim() || '训练',
-      minutes: Math.round(num(d.minutes)),
+      name: name,
+      minutes: minutes,
       items,
       sets,
-      volume: Math.round(volume)
+      volume: Math.round(volume),
+      kcal: kcal
     });
     save();
     closeSheet();
     ui.view = ui.returnView || 'today';
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    toast('训练已记录 · ' + sets + ' 组');
+    toast('训练已记录 · ' + sets + ' 组 · 约 ' + kcal + ' kcal');
   }
 
   /* ---------- 体重 ---------- */
@@ -2297,8 +2349,8 @@
       if (t.id === 'cfGrams') { ui.food.grams = t.value; return; }
     }
     if (!ui.draft) return;
-    if (t.id === 'wkName') { ui.draft.name = t.value; return; }
-    if (t.id === 'wkMin') { ui.draft.minutes = t.value; return; }
+    if (t.id === 'wkName') { ui.draft.name = t.value; updateWorkoutKcal(); return; }
+    if (t.id === 'wkMin') { ui.draft.minutes = t.value; updateWorkoutKcal(); return; }
     if (t.id === 'wkDate') { ui.draft.date = t.value; return; }
     if (t.dataset.exname !== undefined) {
       const it = ui.draft.items[Number(t.dataset.exname)];

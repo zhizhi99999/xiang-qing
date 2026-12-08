@@ -385,7 +385,9 @@
   .date-nav button{width:34px;height:34px;border-radius:10px;border:0;background:#fff;color:#4b5b74;font-size:18px;cursor:pointer;box-shadow:0 2px 6px rgba(24,34,52,.06);flex:none}
   .date-nav button:disabled{opacity:.35;box-shadow:none;cursor:default}
   .date-now{flex:1;text-align:center;font-size:13px;font-weight:600}
-  .rec-song{display:flex;gap:10px;align-items:center}
+  .rec-song{display:flex;gap:10px;align-items:center;color:inherit;text-decoration:none}
+  a.rec-song:hover .rec-title{color:var(--blue)}
+  .rec-link{font-size:10.5px;color:var(--blue);font-weight:700;margin-left:6px;white-space:nowrap}
   .rec-ico{width:42px;height:42px;border-radius:12px;background:#e8f3ff;display:grid;place-items:center;font-size:20px;flex:none}
   .rec-title{font-size:14.5px;font-weight:700}
   .rec-artist{font-size:11.5px;color:var(--muted);margin-top:2px}
@@ -554,12 +556,13 @@
       water: {},
       profile: { sex: 'male', age: 30, height: 175, activity: 'moderate', goal: 'keep', target: 0 },
       meals: {},
+      customFoods: [],
       study: { subjects: [], sessions: [] }
     };
   }
 
   function normalize(input){
-    const out = { version: 1, settings: { name: '' }, habits: [], checkins: {}, workouts: [], body: [], journal: {}, water: {}, profile: { sex: 'male', age: 30, height: 175, activity: 'moderate', goal: 'keep', target: 0 }, meals: {}, study: { subjects: [], sessions: [] } };
+    const out = { version: 1, settings: { name: '' }, habits: [], checkins: {}, workouts: [], body: [], journal: {}, water: {}, profile: { sex: 'male', age: 30, height: 175, activity: 'moderate', goal: 'keep', target: 0 }, meals: {}, customFoods: [], study: { subjects: [], sessions: [] } };
     if (!input || typeof input !== 'object') return out;
 
     if (input.settings && typeof input.settings === 'object') {
@@ -655,6 +658,16 @@
         }));
         if (list.length) out.meals[k] = list;
       });
+    }
+    if (Array.isArray(input.customFoods)) {
+      out.customFoods = input.customFoods.filter(f => f && f.n && num(f.k) > 0).map(f => ({
+        id: String(f.id || uid()),
+        n: String(f.n).slice(0, 30),
+        e: String(f.e || '🍽️').slice(0, 4),
+        k: clamp(Math.round(num(f.k)), 1, 5000),
+        d: clamp(Math.round(num(f.d) || 100), 1, 3000),
+        t: 'custom'
+      }));
     }
     if (input.study && typeof input.study === 'object') {
       out.study = { subjects: [], sessions: [] };
@@ -840,32 +853,172 @@
   ];
 
   const QUOTES = [
-    { q: '今天不用满分，及格就已经是在往前走了。', a: '今日小行动：把最想拖的那件事，只做 5 分钟。' },
-    { q: '你不是在坚持，你是在慢慢变成一个更喜欢自己的人。', a: '今日小行动：给自己倒一杯水。' },
-    { q: '身体不会辜负你，它只是需要一点时间回应。', a: '今日小行动：站起来伸个懒腰，肩膀转两圈。' },
-    { q: '状态不好的时候，完成最低标准也算赢。', a: '今日小行动：把今天的目标只做最小的一份。' },
-    { q: '别急着变好，先别停下来。', a: '今日小行动：散步 10 分钟，不带手机。' },
-    { q: '你羡慕的那种状态，是别人一天一天攒出来的。', a: '今日小行动：记下今天做到的一件小事。' },
-    { q: '吃得明白，比吃得少更重要。', a: '今日小行动：下一餐先吃蛋白质和蔬菜。' },
-    { q: '休息不是偷懒，是训练的一部分。', a: '今日小行动：今天早点睡 20 分钟。' },
-    { q: '心情也是身体的一部分，别只顾着练。', a: '今日小行动：给一个在乎的人发条消息。' },
-    { q: '真正拉开差距的，是你重复做的那些小事。', a: '今日小行动：把明天的衣服先准备好。' },
-    { q: '不用和任何人比，和上周的自己比就够了。', a: '今日小行动：看一眼你的热力图。' },
-    { q: '累的时候，先睡一觉，再谈自律。', a: '今日小行动：今晚 23:30 前放下手机。' },
-    { q: '你不是懒，你只是还没找到让自己舒服的节奏。', a: '今日小行动：把目标缩小一半试试。' },
-    { q: '允许自己偶尔断掉，然后接着来。', a: '今日小行动：断掉的节奏，今天接上就好。' },
-    { q: '每天多走一点，身体会记住。', a: '今日小行动：提前一站下车，走回去。' },
-    { q: '好好吃饭，是最基础的爱自己。', a: '今日小行动：认真吃一顿不刷手机的饭。' },
-    { q: '你已经在路上了，这比什么都重要。', a: '今日小行动：对镜子里的自己说句辛苦了。' },
-    { q: '把注意力放回今天，明天的事明天再说。', a: '今日小行动：写下今天唯一最重要的那件事。' },
-    { q: '进步不是直线，是螺旋上升。', a: '今日小行动：训练前热身 5 分钟。' },
-    { q: '阳光不是天生的，是每天晒一点攒出来的。', a: '今日小行动：出门晒 10 分钟太阳。' },
-    { q: '你可以慢，但别原地打转。', a: '今日小行动：删掉一个让你焦虑的 App 通知。' },
-    { q: '今天的你，已经比昨天多知道一点自己了。', a: '今日小行动：睡前写一句今天的心情。' },
-    { q: '好好睡觉，是性价比最高的自律。', a: '今日小行动：把充电线放远一点。' },
-    { q: '别用一顿饭评价自己，用一个月看趋势。', a: '今日小行动：看一眼热量周图，不评判。' },
-    { q: '能做的时候就多做一点，做不动的时候就少做一点。', a: '今日小行动：今天的训练强度降一档也行。' },
-    { q: '你不需要完美的一天，你需要很多个普通的一天。', a: '今日小行动：把水杯灌满，放在手边。' }
+    { q: '逝者如斯夫，不舍昼夜。', s: '《论语·子罕》' },
+    { q: '知者不惑，仁者不忧，勇者不惧。', s: '《论语·子罕》' },
+    { q: '见贤思齐焉，见不贤而内自省也。', s: '《论语·里仁》' },
+    { q: '三人行，必有我师焉。', s: '《论语·述而》' },
+    { q: '学而不思则罔，思而不学则殆。', s: '《论语·为政》' },
+    { q: '温故而知新，可以为师矣。', s: '《论语·为政》' },
+    { q: '君子坦荡荡，小人长戚戚。', s: '《论语·述而》' },
+    { q: '不义而富且贵，于我如浮云。', s: '《论语·述而》' },
+    { q: '知之为知之，不知为不知，是知也。', s: '《论语·为政》' },
+    { q: '己所不欲，勿施于人。', s: '《论语·卫灵公》' },
+    { q: '千里之行，始于足下。', s: '《道德经》' },
+    { q: '知人者智，自知者明。', s: '《道德经》' },
+    { q: '胜人者有力，自胜者强。', s: '《道德经》' },
+    { q: '上善若水，水善利万物而不争。', s: '《道德经》' },
+    { q: '祸兮福之所倚，福兮祸之所伏。', s: '《道德经》' },
+    { q: '天行健，君子以自强不息。', s: '《周易》' },
+    { q: '地势坤，君子以厚德载物。', s: '《周易》' },
+    { q: '穷则独善其身，达则兼善天下。', s: '《孟子·尽心上》' },
+    { q: '生于忧患，死于安乐。', s: '《孟子·告子下》' },
+    { q: '得道者多助，失道者寡助。', s: '《孟子·公孙丑下》' },
+    { q: '老吾老，以及人之老；幼吾幼，以及人之幼。', s: '《孟子·梁惠王上》' },
+    { q: '苟日新，日日新，又日新。', s: '《大学》' },
+    { q: '博学之，审问之，慎思之，明辨之，笃行之。', s: '《中庸》' },
+    { q: '吾生也有涯，而知也无涯。', s: '《庄子·养生主》' },
+    { q: '天地有大美而不言。', s: '《庄子·知北游》' },
+    { q: '相濡以沫，不如相忘于江湖。', s: '《庄子·大宗师》' },
+    { q: '井蛙不可以语于海者，拘于虚也。', s: '《庄子·秋水》' },
+    { q: '不积跬步，无以至千里；不积小流，无以成江海。', s: '《荀子·劝学》' },
+    { q: '锲而不舍，金石可镂。', s: '《荀子·劝学》' },
+    { q: '非淡泊无以明志，非宁静无以致远。', s: '诸葛亮《诫子书》' },
+    { q: '非学无以广才，非志无以成学。', s: '诸葛亮《诫子书》' },
+    { q: '海内存知己，天涯若比邻。', s: '王勃《送杜少府之任蜀州》' },
+    { q: '落霞与孤鹜齐飞，秋水共长天一色。', s: '王勃《滕王阁序》' },
+    { q: '天生我材必有用，千金散尽还复来。', s: '李白《将进酒》' },
+    { q: '长风破浪会有时，直挂云帆济沧海。', s: '李白《行路难》' },
+    { q: '会当凌绝顶，一览众山小。', s: '杜甫《望岳》' },
+    { q: '随风潜入夜，润物细无声。', s: '杜甫《春夜喜雨》' },
+    { q: '沉舟侧畔千帆过，病树前头万木春。', s: '刘禹锡《酬乐天扬州初逢席上见赠》' },
+    { q: '山重水复疑无路，柳暗花明又一村。', s: '陆游《游山西村》' },
+    { q: '纸上得来终觉浅，绝知此事要躬行。', s: '陆游《冬夜读书示子聿》' },
+    { q: '问渠那得清如许？为有源头活水来。', s: '朱熹《观书有感》' },
+    { q: '不畏浮云遮望眼，自缘身在最高层。', s: '王安石《登飞来峰》' },
+    { q: '尽吾志也而不能至者，可以无悔矣。', s: '王安石《游褒禅山记》' },
+    { q: '回首向来萧瑟处，归去，也无风雨也无晴。', s: '苏轼《定风波》' },
+    { q: '人有悲欢离合，月有阴晴圆缺，此事古难全。', s: '苏轼《水调歌头》' },
+    { q: '博观而约取，厚积而薄发。', s: '苏轼《稼说送张琥》' },
+    { q: '采菊东篱下，悠然见南山。', s: '陶渊明《饮酒》' },
+    { q: '盛年不重来，一日难再晨。', s: '陶渊明《杂诗》' },
+    { q: '行到水穷处，坐看云起时。', s: '王维《终南别业》' },
+    { q: '海上生明月，天涯共此时。', s: '张九龄《望月怀远》' },
+    { q: '欲穷千里目，更上一层楼。', s: '王之涣《登鹳雀楼》' },
+    { q: '莫愁前路无知己，天下谁人不识君。', s: '高适《别董大》' },
+    { q: '谁言寸草心，报得三春晖。', s: '孟郊《游子吟》' },
+    { q: '春蚕到死丝方尽，蜡炬成灰泪始干。', s: '李商隐《无题》' },
+    { q: '落红不是无情物，化作春泥更护花。', s: '龚自珍《己亥杂诗》' },
+    { q: '人生自古谁无死？留取丹心照汗青。', s: '文天祥《过零丁洋》' },
+    { q: '粉骨碎身浑不怕，要留清白在人间。', s: '于谦《石灰吟》' },
+    { q: '千磨万击还坚劲，任尔东西南北风。', s: '郑燮《竹石》' },
+    { q: '世事洞明皆学问，人情练达即文章。', s: '《红楼梦》' },
+    { q: '假作真时真亦假，无为有处有还无。', s: '《红楼梦》' },
+    { q: '滚滚长江东逝水，浪花淘尽英雄。', s: '《三国演义》开篇词' },
+    { q: '心生，种种魔生；心灭，种种魔灭。', s: '《西游记》' },
+    { q: '但行好事，莫问前程。', s: '《增广贤文》' },
+    { q: '害人之心不可有，防人之心不可无。', s: '《增广贤文》' },
+    { q: '他山之石，可以攻玉。', s: '《诗经·小雅·鹤鸣》' },
+    { q: '路漫漫其修远兮，吾将上下而求索。', s: '屈原《离骚》' },
+    { q: '老骥伏枥，志在千里。', s: '曹操《龟虽寿》' },
+    { q: '海纳百川，有容乃大；壁立千仞，无欲则刚。', s: '林则徐' },
+    { q: '风声雨声读书声，声声入耳；家事国事天下事，事事关心。', s: '顾宪成' },
+    { q: '苟利国家生死以，岂因祸福避趋之。', s: '林则徐《赴戍登程口占示家人》' },
+    { q: '一个人可以被毁灭，但不能被打败。', s: '海明威《老人与海》' },
+    { q: '真正重要的东西，用眼睛是看不见的。', s: '圣埃克苏佩里《小王子》' },
+    { q: '幸福的家庭都是相似的，不幸的家庭各有各的不幸。', s: '托尔斯泰《安娜·卡列尼娜》' },
+    { q: '这是最好的时代，这是最坏的时代。', s: '狄更斯《双城记》' },
+    { q: '生存还是毁灭，这是一个值得考虑的问题。', s: '莎士比亚《哈姆雷特》' },
+    { q: '全世界是一个舞台，所有的男男女女不过是一些演员。', s: '莎士比亚《皆大欢喜》' },
+    { q: '爱所有人，信任少数人，不负任何人。', s: '莎士比亚《皆大欢喜》' },
+    { q: '黑夜无论怎样悠长，白昼总会到来。', s: '莎士比亚《麦克白》' },
+    { q: '凡是过去，皆为序章。', s: '莎士比亚《暴风雨》' },
+    { q: '生命中真正重要的不是你遭遇了什么，而是你记住了哪些事。', s: '马尔克斯《百年孤独》' },
+    { q: '我步入丛林，因为我希望生活得有意义。', s: '梭罗《瓦尔登湖》' },
+    { q: '生如夏花之绚烂，死如秋叶之静美。', s: '泰戈尔《飞鸟集》' },
+    { q: '如果你因错过太阳而流泪，那么你也将错过群星。', s: '泰戈尔《飞鸟集》' },
+    { q: '世界以痛吻我，要我报之以歌。', s: '泰戈尔《飞鸟集》' },
+    { q: '你所拥有的只有现在这一刻。', s: '马可·奥勒留《沉思录》' },
+    { q: '凡自强不息者，终能得救。', s: '歌德《浮士德》' },
+    { q: '世界上只有一种真正的英雄主义，那就是认清生活的真相后依然热爱生活。', s: '罗曼·罗兰《米开朗琪罗传》' },
+    { q: '人最宝贵的是生命，生命属于人只有一次。', s: '奥斯特洛夫斯基《钢铁是怎样炼成的》' },
+    { q: '冬天来了，春天还会远吗？', s: '雪莱《西风颂》' },
+    { q: '不要温和地走进那个良夜。', s: '狄兰·托马斯' },
+    { q: '我们都在阴沟里，但仍有人仰望星空。', s: '王尔德《温德米尔夫人的扇子》' },
+    { q: '人不能两次踏进同一条河流。', s: '赫拉克利特' },
+    { q: '认识你自己。', s: '德尔斐神庙箴言' },
+    { q: '我思故我在。', s: '笛卡尔《方法论》' },
+    { q: '那些杀不死我的，使我更强大。', s: '尼采《偶像的黄昏》' },
+    { q: '当你凝视深渊时，深渊也在凝视你。', s: '尼采《善恶的彼岸》' },
+    { q: '一个人知道自己为什么而活，就可以忍受任何一种生活。', s: '尼采《偶像的黄昏》' },
+    { q: '在隆冬，我终于知道，我身上有一个不可战胜的夏天。', s: '加缪《夏天集》' },
+    { q: '推石上山这场搏斗本身，就足以充实一颗人心。', s: '加缪《西西弗神话》' },
+    { q: '世界上最宽阔的是海洋，比海洋更宽阔的是天空，比天空更宽阔的是人的心灵。', s: '雨果《悲惨世界》' },
+    { q: '人类的一切智慧包含在两个词里：等待和希望。', s: '大仲马《基督山伯爵》' },
+    { q: '明天又是新的一天。', s: '玛格丽特·米切尔《飘》' },
+    { q: '人生而自由，却无往不在枷锁之中。', s: '卢梭《社会契约论》' },
+    { q: '有两样东西，我思考得越久，越充满敬畏：头顶的星空和心中的道德律。', s: '康德《实践理性批判》' },
+    { q: '你的孩子不是你的孩子。', s: '纪伯伦《先知》' },
+    { q: '哪有什么胜利可言，挺住意味着一切。', s: '里尔克《给青年诗人的信》' },
+    { q: '不患人之不己知，患不知人也。', s: '《论语·学而》' },
+    { q: '君子和而不同，小人同而不和。', s: '《论语·子路》' },
+    { q: '岁寒，然后知松柏之后凋也。', s: '《论语·子罕》' },
+    { q: '工欲善其事，必先利其器。', s: '《论语·卫灵公》' },
+    { q: '合抱之木，生于毫末；九层之台，起于累土。', s: '《道德经》' },
+    { q: '知足不辱，知止不殆。', s: '《道德经》' },
+    { q: '大直若屈，大巧若拙，大辩若讷。', s: '《道德经》' },
+    { q: '君子藏器于身，待时而动。', s: '《周易·系辞下》' },
+    { q: '富贵不能淫，贫贱不能移，威武不能屈。', s: '《孟子·滕文公下》' },
+    { q: '天将降大任于是人也，必先苦其心志，劳其筋骨。', s: '《孟子·告子下》' },
+    { q: '人生天地之间，若白驹之过隙，忽然而已。', s: '《庄子·知北游》' },
+    { q: '君子之交淡若水，小人之交甘若醴。', s: '《庄子·山木》' },
+    { q: '青，取之于蓝，而青于蓝。', s: '《荀子·劝学》' },
+    { q: '玉不琢，不成器；人不学，不知道。', s: '《礼记·学记》' },
+    { q: '人谁无过？过而能改，善莫大焉。', s: '《左传·宣公二年》' },
+    { q: '前事不忘，后事之师。', s: '《战国策·赵策一》' },
+    { q: '桃李不言，下自成蹊。', s: '《史记·李将军列传》' },
+    { q: '人固有一死，或重于泰山，或轻于鸿毛。', s: '司马迁《报任安书》' },
+    { q: '临渊羡鱼，不如退而结网。', s: '《汉书·董仲舒传》' },
+    { q: '不戚戚于贫贱，不汲汲于富贵。', s: '陶渊明《五柳先生传》' },
+    { q: '穷且益坚，不坠青云之志。', s: '王勃《滕王阁序》' },
+    { q: '仰天大笑出门去，我辈岂是蓬蒿人。', s: '李白《南陵别儿童入京》' },
+    { q: '安得广厦千万间，大庇天下寒士俱欢颜。', s: '杜甫《茅屋为秋风所破歌》' },
+    { q: '野火烧不尽，春风吹又生。', s: '白居易《赋得古原草送别》' },
+    { q: '同是天涯沦落人，相逢何必曾相识。', s: '白居易《琵琶行》' },
+    { q: '斯是陋室，惟吾德馨。', s: '刘禹锡《陋室铭》' },
+    { q: '孤舟蓑笠翁，独钓寒江雪。', s: '柳宗元《江雪》' },
+    { q: '夕阳无限好，只是近黄昏。', s: '李商隐《乐游原》' },
+    { q: '谁道人生无再少？门前流水尚能西。', s: '苏轼《浣溪沙》' },
+    { q: '不识庐山真面目，只缘身在此山中。', s: '苏轼《题西林壁》' },
+    { q: '腹有诗书气自华。', s: '苏轼《和董传留别》' },
+    { q: '位卑未敢忘忧国。', s: '陆游《病起书怀》' },
+    { q: '众里寻他千百度，蓦然回首，那人却在，灯火阑珊处。', s: '辛弃疾《青玉案·元夕》' },
+    { q: '生当作人杰，死亦为鬼雄。', s: '李清照《夏日绝句》' },
+    { q: '莫等闲，白了少年头，空悲切。', s: '岳飞《满江红》' },
+    { q: '书卷多情似故人，晨昏忧乐每相亲。', s: '于谦《观书》' },
+    { q: '书到用时方恨少，事非经过不知难。', s: '《增广贤文》' },
+    { q: '近水楼台先得月，向阳花木易为春。', s: '《增广贤文》' },
+    { q: '少年智则国智，少年富则国富，少年强则国强。', s: '梁启超《少年中国说》' },
+    { q: '其实地上本没有路，走的人多了，也便成了路。', s: '鲁迅《故乡》' },
+    { q: '不在沉默中爆发，就在沉默中灭亡。', s: '鲁迅《记念刘和珍君》' },
+    { q: '成功的花，人们只惊羡她现时的明艳。', s: '冰心《繁星》' },
+    { q: '面朝大海，春暖花开。', s: '海子' },
+    { q: '岁月不饶人，我亦未曾饶过岁月。', s: '木心《云雀叫了一整天》' },
+    { q: '死是一件不必急于求成的事。', s: '史铁生《我与地坛》' },
+    { q: '生活不能等待别人来安排，要自己去争取和奋斗。', s: '路遥《平凡的世界》' },
+    { q: '人是为了活着本身而活着。', s: '余华《活着》' },
+    { q: '这个世界如此美好，值得人们为它奋斗。', s: '海明威《丧钟为谁而鸣》' },
+    { q: '人应当一切都美：面貌、衣裳、心灵和思想。', s: '契诃夫《万尼亚舅舅》' },
+    { q: '书籍是人类进步的阶梯。', s: '高尔基' },
+    { q: '读史使人明智，读诗使人灵秀。', s: '培根《论读书》' },
+    { q: '要有勇气运用你自己的理智。', s: '康德《什么是启蒙》' },
+    { q: '人是一根会思想的芦苇。', s: '帕斯卡《思想录》' },
+    { q: '女人不是天生的，而是后天形成的。', s: '波伏娃《第二性》' },
+    { q: '一个人能使自己成为自己，比什么都重要。', s: '伍尔夫《一间自己的房间》' },
+    { q: '真正的发现之旅不在于寻找新的风景，而在于拥有新的眼光。', s: '普鲁斯特《追忆似水年华》' },
+    { q: '书必须是凿开我们心中冰封海洋的一把斧子。', s: '卡夫卡' },
+    { q: '工作是看得见的爱。', s: '纪伯伦《先知》' },
+    { q: '只有经历过地狱般的磨砺，才能练就创造天堂的力量。', s: '泰戈尔《飞鸟集》' },
+    { q: '对未来的真正慷慨，是把一切献给现在。', s: '加缪' }
   ];
 
   function latestWeight(){
@@ -980,6 +1133,7 @@
       for (let j = list.length - 1; j >= 0; j--) {
         const m = list[j];
         if (!m.grams || !m.kcal || seen[m.name]) continue;
+        if ((data.customFoods || []).some(c => c.n === m.name)) continue;
         seen[m.name] = 1;
         out.push({ n: m.name, e: '🍽️', k: Math.round(m.kcal / m.grams * 100), d: m.grams, t: 'recent' });
         if (out.length >= (limit || 5)) return out;
@@ -997,38 +1151,211 @@
   /* ==================== 每日复盘 ==================== */
   const SONGS = [
     { n: '平凡之路', a: '朴树', why: '走完一天后慢慢听，把脚步放慢一点。' },
-    { n: '夜空中最亮的星', a: '逃跑计划', why: '适合在夜里给自己一点方向感。' },
+    { n: '夜空中最亮的星', a: '逃跑计划', why: '夜里给自己一点方向感。' },
     { n: '稻香', a: '周杰伦', why: '想家的时候听，情绪会软下来。' },
-    { n: '起风了', a: '买辣椒也用券', why: '适合收尾，把今天的事轻轻放下。' },
-    { n: '如愿', a: '王菲', why: '温柔又有力量，适合安静地坐一会儿。' },
-    { n: '孤勇者', a: '陈奕迅', why: '需要一点硬气的时候。' },
-    { n: '海阔天空', a: 'Beyond', why: '撑不下去时，提醒自己还能再走一段。' },
     { n: '晴天', a: '周杰伦', why: '适合有阳光的下午。' },
+    { n: '七里香', a: '周杰伦', why: '夏天和青春的味道。' },
+    { n: '起风了', a: '买辣椒也用券', why: '适合收尾，把今天轻轻放下。' },
+    { n: '如愿', a: '王菲', why: '温柔又有力量，适合安静坐一会儿。' },
+    { n: '红豆', a: '王菲', why: '想念一个人的时候。' },
+    { n: '匆匆那年', a: '王菲', why: '回忆青春的时候听。' },
+    { n: '因为爱情', a: '陈奕迅 / 王菲', why: '适合和喜欢的人一起听。' },
+    { n: '孤勇者', a: '陈奕迅', why: '需要一点硬气的时候。' },
+    { n: '十年', a: '陈奕迅', why: '有些故事听完就释然了。' },
+    { n: '好久不见', a: '陈奕迅', why: '想起旧朋友的时候。' },
+    { n: '淘汰', a: '陈奕迅', why: '感情里学会放手。' },
+    { n: '浮夸', a: '陈奕迅', why: '想释放情绪的时候。' },
+    { n: '爱情转移', a: '陈奕迅', why: '适合一个人慢慢走。' },
+    { n: '富士山下', a: '陈奕迅', why: '放下执念的时候听。' },
+    { n: '海阔天空', a: 'Beyond', why: '撑不下去时，提醒自己还能再走一段。' },
+    { n: '光辉岁月', a: 'Beyond', why: '给自己一点信念。' },
+    { n: '真的爱你', a: 'Beyond', why: '想起家人的时候。' },
     { n: '小幸运', a: '田馥甄', why: '想起某个人的时候。' },
     { n: '光年之外', a: '邓紫棋', why: '想把自己从琐事里拽出来。' },
+    { n: '泡沫', a: '邓紫棋', why: '情绪需要出口的时候。' },
     { n: '这世界那么多人', a: '莫文蔚', why: '适合慢慢走路时听。' },
+    { n: '慢慢喜欢你', a: '莫文蔚', why: '心里有人的时候。' },
     { n: '成都', a: '赵雷', why: '适合一个人散步。' },
+    { n: '南方姑娘', a: '赵雷', why: '想远方的时候。' },
+    { n: '理想三旬', a: '陈鸿宇', why: '二十几岁的迷茫与坚持。' },
     { n: '倔强', a: '五月天', why: '给自己打气。' },
+    { n: '温柔', a: '五月天', why: '想对世界温柔一点。' },
+    { n: '突然好想你', a: '五月天', why: '突然想起某个人的时候。' },
     { n: '明天会更好', a: '群星', why: '低落的时候跟着合唱。' },
+    { n: '童年', a: '罗大佑', why: '想回到小时候。' },
+    { n: '光阴的故事', a: '罗大佑', why: '感叹时间的时候。' },
+    { n: '恋曲1990', a: '罗大佑', why: '怀旧的夜晚。' },
+    { n: '后来', a: '刘若英', why: '学会和过去告别。' },
+    { n: '很爱很爱你', a: '刘若英', why: '爱过就值得。' },
+    { n: '勇气', a: '梁静茹', why: '想勇敢一点的时候。' },
+    { n: '宁夏', a: '梁静茹', why: '夏夜安静地听。' },
+    { n: '可惜不是你', a: '梁静茹', why: '遗憾也可以被温柔对待。' },
+    { n: '遇见', a: '孙燕姿', why: '相信缘分的时候。' },
+    { n: '天黑黑', a: '孙燕姿', why: '想家的时候。' },
+    { n: '开始懂了', a: '孙燕姿', why: '长大以后才听懂。' },
+    { n: '修炼爱情', a: '林俊杰', why: '感情里慢慢成长。' },
+    { n: '江南', a: '林俊杰', why: '下雨天听。' },
+    { n: '她说', a: '林俊杰', why: '安静地想念。' },
+    { n: '演员', a: '薛之谦', why: '情绪低落时听。' },
+    { n: '刚刚好', a: '薛之谦', why: '学会适可而止。' },
+    { n: '消愁', a: '毛不易', why: '深夜一个人的时候。' },
+    { n: '像我这样的人', a: '毛不易', why: '接受自己的普通。' },
+    { n: '平凡的一天', a: '毛不易', why: '适合过周末的早上。' },
+    { n: '南山南', a: '马頔', why: '民谣里的远方。' },
+    { n: '斑马，斑马', a: '宋冬野', why: '安静的夜晚。' },
+    { n: '董小姐', a: '宋冬野', why: '民谣里的故事。' },
+    { n: '安河桥', a: '宋冬野', why: '想旧时光的时候。' },
+    { n: '春风十里', a: '鹿先森乐队', why: '春天的傍晚。' },
+    { n: '追光者', a: '岑宁儿', why: '想靠近光的时候。' },
+    { n: '体面', a: '于文文', why: '好好告别。' },
+    { n: '说散就散', a: '袁娅维', why: '放下的时候听。' },
+    { n: '大鱼', a: '周深', why: '像做了一场温柔的梦。' },
+    { n: '化身孤岛的鲸', a: '周深', why: '孤独也可以很安静。' },
+    { n: '玫瑰少年', a: '蔡依林', why: '做自己就好。' },
+    { n: '日不落', a: '蔡依林', why: '想开心一点。' },
+    { n: '倒带', a: '蔡依林', why: '回忆过去。' },
+    { n: '隐形的翅膀', a: '张韶涵', why: '给自己一点希望。' },
+    { n: '欧若拉', a: '张韶涵', why: '想看见光。' },
+    { n: '亲爱的那不是爱情', a: '张韶涵', why: '青春里的心事。' },
+    { n: '死了都要爱', a: '信乐团', why: '想大声唱出来。' },
+    { n: '离歌', a: '信乐团', why: '告别的时候。' },
+    { n: '蓝莲花', a: '许巍', why: '想出发的时候。' },
+    { n: '曾经的你', a: '许巍', why: '怀念少年时。' },
+    { n: '故乡', a: '许巍', why: '想家的时候。' },
+    { n: '旅行', a: '许巍', why: '在路上听。' },
+    { n: '完美生活', a: '许巍', why: '向往自由的时候。' },
+    { n: '怒放的生命', a: '汪峰', why: '想拼一把的时候。' },
+    { n: '飞得更高', a: '汪峰', why: '给自己打气。' },
+    { n: '春天里', a: '汪峰', why: '怀念旧日子。' },
+    { n: '北京北京', a: '汪峰', why: '在大城市打拼的时候。' },
+    { n: '存在', a: '汪峰', why: '想确认自己的时候。' },
+    { n: '山丘', a: '李宗盛', why: '走过一段路以后听。' },
+    { n: '凡人歌', a: '李宗盛', why: '接受平凡。' },
+    { n: '爱的代价', a: '张艾嘉', why: '学会放下。' },
+    { n: '当爱已成往事', a: '张国荣', why: '告别一段感情。' },
+    { n: '风继续吹', a: '张国荣', why: '怀旧的夜。' },
+    { n: '倩女幽魂', a: '张国荣', why: '想听点旧梦。' },
+    { n: '追', a: '张国荣', why: '想追一次的时候。' },
+    { n: '红日', a: '李克勤', why: '需要一点热血。' },
+    { n: '月半小夜曲', a: '李克勤', why: '安静的夜。' },
+    { n: '一生所爱', a: '卢冠廷', why: '想起遗憾的时候。' },
+    { n: '沧海一声笑', a: '许冠杰', why: '想洒脱一点。' },
+    { n: '男儿当自强', a: '林子祥', why: '给自己提气。' },
+    { n: '狮子山下', a: '罗文', why: '咬牙坚持的时候。' },
+    { n: '铁血丹心', a: '罗文 / 甄妮', why: '怀旧武侠。' },
     { n: 'Counting Stars', a: 'OneRepublic', why: '想动起来的时候。' },
+    { n: 'Apologize', a: 'OneRepublic', why: '情绪低落时听。' },
     { n: 'Viva La Vida', a: 'Coldplay', why: '需要一点史诗感。' },
     { n: 'Fix You', a: 'Coldplay', why: '情绪需要出口的时候。' },
+    { n: 'Yellow', a: 'Coldplay', why: '温柔地喜欢一个人。' },
+    { n: 'A Sky Full of Stars', a: 'Coldplay', why: '想抬头看星星。' },
     { n: 'Here Comes the Sun', a: 'The Beatles', why: '晴天早上叫醒自己。' },
+    { n: 'Let It Be', a: 'The Beatles', why: '学着顺其自然。' },
+    { n: 'Hey Jude', a: 'The Beatles', why: '难过时跟着哼。' },
+    { n: 'Yesterday', a: 'The Beatles', why: '怀念昨天。' },
     { n: 'Blinding Lights', a: 'The Weeknd', why: '走路带风。' },
+    { n: 'Save Your Tears', a: 'The Weeknd', why: '夜里开车时听。' },
+    { n: 'Shape of You', a: 'Ed Sheeran', why: '想轻松一点。' },
+    { n: 'Perfect', a: 'Ed Sheeran', why: '想起喜欢的人。' },
+    { n: 'Photograph', a: 'Ed Sheeran', why: '翻旧照片的时候。' },
     { n: 'A Million Dreams', a: 'The Greatest Showman', why: '给自己画个远一点的梦。' },
+    { n: 'This Is Me', a: 'The Greatest Showman', why: '做自己的时候。' },
     { n: 'Try Everything', a: 'Shakira', why: '失败了也能再试一次。' },
     { n: 'Roar', a: 'Katy Perry', why: '需要吼出来的时候。' },
+    { n: 'Firework', a: 'Katy Perry', why: '想发光的时候。' },
     { n: 'Brave', a: 'Sara Bareilles', why: '想勇敢一点的时候。' },
     { n: 'Stronger', a: 'Kelly Clarkson', why: '被打击之后听。' },
     { n: 'Hall of Fame', a: 'The Script', why: '想认真做成一件事。' },
+    { n: 'Superheroes', a: 'The Script', why: '想成为谁的英雄。' },
     { n: 'Beautiful Day', a: 'U2', why: '出门前给自己一个好心情。' },
+    { n: 'With or Without You', a: 'U2', why: '想念的时候。' },
     { n: "Don't Stop Me Now", a: 'Queen', why: '状态好得不想停。' },
+    { n: 'We Are the Champions', a: 'Queen', why: '想赢一次。' },
     { n: 'Three Little Birds', a: 'Bob Marley', why: '焦虑时告诉自己一切都会好。' },
     { n: 'What a Wonderful World', a: 'Louis Armstrong', why: '睡前把世界看软一点。' },
+    { n: 'Eye of the Tiger', a: 'Survivor', why: '需要斗志的时候。' },
+    { n: 'Wake Me Up', a: 'Avicii', why: '想出发的时候。' },
+    { n: 'Faded', a: 'Alan Walker', why: '夜里走路时听。' },
+    { n: 'Something Just Like This', a: 'The Chainsmokers & Coldplay', why: '想被简单打动。' },
+    { n: 'Sunflower', a: 'Post Malone & Swae Lee', why: '心情轻快的时候。' },
+    { n: 'Memories', a: 'Maroon 5', why: '怀念过去的人。' },
+    { n: 'Sugar', a: 'Maroon 5', why: '想甜一点。' },
     { n: 'River Flows in You', a: 'Yiruma', why: '纯音乐，写东西时当背景。' },
+    { n: 'Kiss the Rain', a: 'Yiruma', why: '下雨天听。' },
     { n: 'Summer', a: '久石让', why: '想让心情轻一点。' },
-    { n: 'Merry Christmas Mr. Lawrence', a: '坂本龍一', why: '需要安静的时候。' }
+    { n: 'Merry Christmas Mr. Lawrence', a: '坂本龍一', why: '需要安静的时候。' },
+    { n: 'Nuvole Bianche', a: 'Ludovico Einaudi', why: '想静下来的时候。' },
+    { n: 'Experience', a: 'Ludovico Einaudi', why: '需要一点辽阔。' },
+    { n: "Comptine d'un autre été", a: 'Yann Tiersen', why: '像电影里的午后。' },
+    { n: 'The Truth That You Leave', a: 'Pianoboy', why: '适合一个人发呆。' },
+    { n: '夜的钢琴曲五', a: '石进', why: '深夜写东西时听。' },
+    { n: 'Canon in D', a: 'Johann Pachelbel', why: '婚礼或安静的时刻。' },
+﻿    { n: '流年', a: '王菲', why: '时间流过的时候听。' },
+    { n: '催眠', a: '王菲', why: '想放空的时候。' },
+    { n: '彼岸花', a: '王菲', why: '夜里安静地听。' },
+    { n: 'K歌之王', a: '陈奕迅', why: '想唱 K 的时候。' },
+    { n: '葡萄成熟时', a: '陈奕迅', why: '等待结果的时候。' },
+    { n: '沙龙', a: '陈奕迅', why: '想留住某个瞬间。' },
+    { n: '夜曲', a: '周杰伦', why: '深夜怀念的时候。' },
+    { n: '简单爱', a: '周杰伦', why: '想谈一场简单的恋爱。' },
+    { n: '搁浅', a: '周杰伦', why: '遗憾的时候听。' },
+    { n: '一路向北', a: '周杰伦', why: '想开车远走。' },
+    { n: '告白气球', a: '周杰伦', why: '想表白的时候。' },
+    { n: '知足', a: '五月天', why: '学会知足的时候。' },
+    { n: '干杯', a: '五月天', why: '和老朋友告别。' },
+    { n: '星空', a: '五月天', why: '想看星星的夜晚。' },
+    { n: '我怀念的', a: '孙燕姿', why: '怀念过去的时候。' },
+    { n: '逆光', a: '孙燕姿', why: '需要一点勇气。' },
+    { n: '暖暖', a: '梁静茹', why: '想被温暖一下。' },
+    { n: '成全', a: '刘若英', why: '学会成全。' },
+    { n: '魔鬼中的天使', a: '田馥甄', why: '情绪复杂的时候。' },
+    { n: '句号', a: '邓紫棋', why: '给一段关系画句号。' },
+    { n: '不为谁而作的歌', a: '林俊杰', why: '想为自己活一次。' },
+    { n: '可惜没如果', a: '林俊杰', why: '回想如果的时候。' },
+    { n: '一荤一素', a: '毛不易', why: '想妈妈做的饭。' },
+    { n: '年少有为', a: '李荣浩', why: '年轻时听。' },
+    { n: '模特', a: '李荣浩', why: '城市夜里的心事。' },
+    { n: '画', a: '赵雷', why: '想画下生活的时候。' },
+    { n: '奇妙能力歌', a: '陈粒', why: '想有点小奇幻。' },
+    { n: '小半', a: '陈粒', why: '喜欢一个人的小心思。' },
+    { n: '水星记', a: '郭顶', why: '想念很远的人。' },
+    { n: '那些花儿', a: '朴树', why: '毕业或告别的时候。' },
+    { n: 'Creep', a: 'Radiohead', why: '觉得自己格格不入的时候。' },
+    { n: 'High and Dry', a: 'Radiohead', why: '情绪低落时听。' },
+    { n: 'Wonderwall', a: 'Oasis', why: '想回到九十年代。' },
+    { n: "Don't Look Back in Anger", a: 'Oasis', why: '学着不回头。' },
+    { n: 'The Scientist', a: 'Coldplay', why: '想复盘一段关系。' },
+    { n: 'Sparks', a: 'Coldplay', why: '深夜安静地听。' },
+    { n: 'Thinking Out Loud', a: 'Ed Sheeran', why: '想慢慢爱一个人。' },
+    { n: 'Castle on the Hill', a: 'Ed Sheeran', why: '想回故乡。' },
+    { n: 'Someone Like You', a: 'Adele', why: '放下旧人的时候。' },
+    { n: 'Rolling in the Deep', a: 'Adele', why: '想痛快一点。' },
+    { n: 'Count on Me', a: 'Bruno Mars', why: '想感谢朋友。' },
+    { n: 'Just the Way You Are', a: 'Bruno Mars', why: '想被无条件喜欢。' },
+    { n: 'Believer', a: 'Imagine Dragons', why: '需要一股狠劲。' },
+    { n: 'Demons', a: 'Imagine Dragons', why: '面对自己的时候。' },
+    { n: 'Numb', a: 'Linkin Park', why: '觉得麻木的时候。' },
+    { n: 'In the End', a: 'Linkin Park', why: '努力过却没结果的时候。' },
+    { n: "It's My Life", a: 'Bon Jovi', why: '想为自己活。' },
+    { n: "Don't Stop Believin'", a: 'Journey', why: '别放弃的时候。' },
+    { n: 'Imagine', a: 'John Lennon', why: '想让世界好一点。' },
+    { n: 'Hallelujah', a: 'Leonard Cohen', why: '需要一点平静。' },
+    { n: 'The Sound of Silence', a: 'Simon & Garfunkel', why: '深夜独处时。' },
+    { n: "Blowin' in the Wind", a: 'Bob Dylan', why: '想问题的时候。' },
+    { n: 'Billie Jean', a: 'Michael Jackson', why: '想跟着节奏走。' },
+    { n: 'Heal the World', a: 'Michael Jackson', why: '想让心软下来。' },
+    { n: 'Chasing Cars', a: 'Snow Patrol', why: '想安静地待着。' },
+    { n: 'Mr. Brightside', a: 'The Killers', why: '情绪上头的时候。' },
+    { n: 'Take Me to Church', a: 'Hozier', why: '想大声唱。' },
+    { n: 'Somebody to Love', a: 'Queen', why: '想被爱的时候。' },
+    { n: 'Every Breath You Take', a: 'The Police', why: '夜里散步时。' },
+    { n: 'One', a: 'U2', why: '想和世界和解。' }
+
   ];
+
+  function neteaseUrl(song){
+    return 'https://music.163.com/#/search/m/?s=' + encodeURIComponent(song.n + ' ' + song.a) + '&type=1';
+  }
 
   function journalDone(k){
     const j = data.journal[k];
@@ -1339,14 +1666,14 @@
 
     '<div class="quote">' +
       '<div class="label">' + (isToday ? '今日推荐' : '当日推荐') + '</div>' +
-      '<div class="rec-song">' +
+      '<a class="rec-song" href="' + neteaseUrl(rec.song) + '" target="_blank" rel="noopener">' +
         '<span class="rec-ico">🎵</span>' +
-        '<div><div class="rec-title">' + esc(rec.song.n) + '</div><div class="rec-artist">' + esc(rec.song.a) + '</div></div>' +
-      '</div>' +
+        '<div><div class="rec-title">' + esc(rec.song.n) + '<span class="rec-link">网易云 ↗</span></div><div class="rec-artist">' + esc(rec.song.a) + '</div></div>' +
+      '</a>' +
       '<div class="rec-why">' + esc(rec.song.why) + '</div>' +
       '<div class="rec-divider"></div>' +
       '<p class="q">' + esc(rec.quote.q) + '</p>' +
-      '<div class="a">' + esc(rec.quote.a) + '</div>' +
+      '<div class="a">— ' + esc(rec.quote.s) + '</div>' +
     '</div>' +
 
     '<div class="card">' +
@@ -1987,28 +2314,37 @@
 
   /* ==================== 饮食记录 ==================== */
   function openFood(slot){
-    ui.food = { slot: slot || currentSlot(), stage: 'pick', query: '', food: null, grams: '', photo: null, name: '', kcalTotal: '' };
+    ui.food = { slot: slot || currentSlot(), stage: 'pick', query: '', food: null, grams: '', photo: null, name: '', kcal: '' };
     renderFoodPicker();
   }
 
-  function foodRow(f){
+  function foodRow(f, showDel){
     const kcal = Math.round(f.k * f.d / 100);
+    const del = showDel && f.t === 'custom' && f.id
+      ? '<button class="icon-btn tiny" data-act="del-custom-food" data-id="' + f.id + '" aria-label="从食物库删除">' + icon('x') + '</button>'
+      : '';
     return '<div class="food-row" data-act="pick-food" data-fname="' + esc(f.n) + '" data-k="' + f.k + '" data-d="' + f.d + '" data-e="' + esc(f.e) + '">' +
       '<span class="food-emoji">' + f.e + '</span>' +
       '<div class="food-main"><div class="food-name">' + esc(f.n) + '</div>' +
-        '<div class="food-sub">' + (f.t === 'recent' ? '上次 ' + f.d + ' g' : f.k + ' kcal/100g · 默认 ' + f.d + ' g') + '</div></div>' +
-      '<span class="food-kcal">' + kcal + ' kcal</span>' +
+        '<div class="food-sub">' + (f.t === 'recent' ? '上次 ' + f.d + ' g' : (f.t === 'custom' ? '我的食物 · ' : '') + f.k + ' kcal/100g · 默认 ' + f.d + ' g') + '</div></div>' +
+      '<span class="food-kcal">' + kcal + ' kcal</span>' + del +
     '</div>';
   }
 
   function foodListHTML(q){
     const kw = String(q || '').trim();
     const recent = kw ? [] : recentFoods(4);
+    const custom = (data.customFoods || []).filter(f => !kw || f.n.indexOf(kw) >= 0);
     const all = FOODS.filter(f => !kw || f.n.indexOf(kw) >= 0);
     let html = '';
-    if (recent.length) html += '<div class="food-group">最近吃过</div>' + recent.map(foodRow).join('');
-    html += '<div class="food-group">' + (kw ? '搜索结果' : '食物库') + '</div>';
-    html += all.length ? all.map(foodRow).join('') : '<div class="empty">没找到，试试「自定义食物」</div>';
+    if (recent.length) html += '<div class="food-group">最近吃过</div>' + recent.map(f => foodRow(f)).join('');
+    if (custom.length) html += '<div class="food-group">我的食物</div>' + custom.map(f => foodRow(f, true)).join('');
+    if (all.length) {
+      html += '<div class="food-group">' + (kw ? '食物库搜索结果' : '食物库') + '</div>';
+      html += all.map(f => foodRow(f)).join('');
+    } else if (!custom.length) {
+      html += '<div class="empty">没找到，点下面的「自定义食物」存一个</div>';
+    }
     return html;
   }
 
@@ -2067,13 +2403,13 @@
       '<div class="sheet-head">' +
         '<button class="text-btn" data-act="food-back">← 返回</button>' +
         '<div class="sheet-title">自定义食物</div>' +
-        '<button class="text-btn strong" data-act="save-custom">加入</button>' +
+        '<button class="text-btn strong" data-act="save-custom">保存并记录</button>' +
       '</div>' +
       '<div class="sheet-body">' +
-        '<label class="field"><span>吃了什么</span><input class="input" id="cfName" maxlength="30" placeholder="例如 妈妈做的红烧肉" value="' + esc(f.name) + '"></label>' +
-        '<label class="field"><span>总热量（kcal）</span><input class="input" id="cfKcal" type="number" inputmode="numeric" placeholder="例如 350" value="' + esc(f.kcalTotal) + '"></label>' +
-        '<label class="field"><span>份量（克，可选）</span><input class="input" id="cfGrams" type="number" inputmode="decimal" placeholder="例如 200" value="' + esc(f.grams) + '"></label>' +
-        '<div class="empty">不知道精确热量就估一个，别因为估不准就不记。</div>' +
+        '<label class="field"><span>食物名称</span><input class="input" id="cfName" maxlength="30" placeholder="例如 妈妈做的红烧肉" value="' + esc(f.name) + '"></label>' +
+        '<label class="field"><span>热量（kcal）</span><input class="input" id="cfKcal" type="number" inputmode="numeric" placeholder="这一份的热量，或每 100g 的热量" value="' + esc(f.kcal) + '"></label>' +
+        '<label class="field"><span>份量（克）</span><input class="input" id="cfGrams" type="number" inputmode="decimal" placeholder="和上面的热量对应，例如 200" value="' + esc(f.grams) + '"></label>' +
+        '<div class="empty">默认按 100g 填。如果你知道一碗 300g 是 450 kcal，就填 450 和 300。保存后会出现在「我的食物」里，下次直接选，份量还能改。</div>' +
       '</div>'
     );
   }
@@ -2145,11 +2481,44 @@
     const f = ui.food;
     if (!f) return;
     const name = String(f.name || '').trim();
-    const kcal = Math.round(num(f.kcalTotal));
+    const kcal = Math.round(num(f.kcal));
     const grams = Math.round(num(f.grams) || 0);
-    if (!name) { toast('写上吃了什么'); return; }
-    if (!(kcal > 0)) { toast('填一下总热量'); return; }
-    addMeal({ slot: f.slot, name: name, grams: grams, kcal: kcal, photo: f.photo });
+    if (!name) { toast('写上食物名称'); return; }
+    if (!(kcal > 0)) { toast('填一下热量'); return; }
+    if (!(grams > 0)) { toast('填一下这份多少克'); return; }
+    const k = Math.max(1, Math.round(kcal / grams * 100));
+    const d = Math.min(3000, grams);
+    data.customFoods = data.customFoods || [];
+    let item = data.customFoods.filter(x => x.n === name)[0];
+    let isNew = false;
+    if (item) {
+      item.k = k;
+      item.d = d;
+    } else {
+      item = { id: uid(), n: name, e: '🍽️', k: k, d: d, t: 'custom' };
+      data.customFoods.push(item);
+      isNew = true;
+    }
+    if (!save()) { toast('存储空间不够，先导出备份'); return; }
+    ui.food.food = item;
+    ui.food.grams = d;
+    ui.food.stage = 'amount';
+    renderFoodAmount();
+    toast(isNew ? '已存入我的食物' : '已更新我的食物');
+  }
+
+  function delCustomFood(id){
+    const item = (data.customFoods || []).filter(x => x.id === id)[0];
+    if (!item) return;
+    if (!confirm('从食物库删除「' + item.n + '」？已经记录的餐不受影响。')) return;
+    data.customFoods = data.customFoods.filter(x => x.id !== id);
+    save();
+    if (ui.food && ui.food.food && ui.food.food.id === id) {
+      ui.food.food = null;
+      ui.food.stage = 'pick';
+    }
+    renderFoodPicker();
+    toast('已删除');
   }
 
   function deleteMeal(id){
@@ -2325,6 +2694,7 @@
         break;
       case 'save-food': saveFood(); break;
       case 'save-custom': saveCustom(); break;
+      case 'del-custom-food': delCustomFood(el.dataset.id); break;
       case 'del-meal': deleteMeal(el.dataset.id); break;
     }
   });
@@ -2345,7 +2715,7 @@
         return;
       }
       if (t.id === 'cfName') { ui.food.name = t.value; return; }
-      if (t.id === 'cfKcal') { ui.food.kcalTotal = t.value; return; }
+      if (t.id === 'cfKcal') { ui.food.kcal = t.value; return; }
       if (t.id === 'cfGrams') { ui.food.grams = t.value; return; }
     }
     if (!ui.draft) return;

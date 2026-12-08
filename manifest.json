@@ -1,7 +1,7 @@
 {
-  "name": "向晴 · 健身与生活",
+  "name": "向晴",
   "short_name": "向晴",
-  "description": "记录训练、饮食、习惯和心情的离线小工具",
+  "description": "记录训练、饮食、复盘和心情的离线小工具",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
